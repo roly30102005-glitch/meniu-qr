@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2f6b4f">
+<title>Meniu QR gratuit — meniul localului tău pe telefon</title>
+<meta name="description" content="Creează gratuit meniul digital al restaurantului sau cafenelei tale, cu cod QR pentru mese. Fără cont, fără instalare. Meniul se salvează direct în link.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{
+    --bg:#faf6ef; --ink:#2a2118; --muted:#7a6a55; --accent:#2f6b4f; --accent-dark:#234f3a;
+    --line:#e0d6c4; --card:#ffffff; --danger:#b2402f;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+  button,input,textarea{font:inherit;color:inherit}
+  .hidden{display:none !important}
+
+  /* ---------- EDITOR ---------- */
+  .editor{min-height:100vh;display:flex;flex-direction:column}
+  .ehead{padding:22px 18px 18px;background:var(--accent);color:#f6f1e6;text-align:center}
+  .brand{font:normal 30px/1.1 Georgia,'Times New Roman',serif;letter-spacing:.01em}
+  .brand span{font-style:italic;color:#cfe6d6}
+  .ehead p{margin:8px auto 0;max-width:520px;opacity:.92;font-size:15px}
+  .emain{flex:1;width:100%;max-width:680px;margin:0 auto;padding:20px 16px 60px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;font-weight:600;letter-spacing:.02em;color:#5c4f3e;margin-bottom:5px}
+  .inp{width:100%;padding:12px 13px;border:1px solid #d8cdb9;border-radius:10px;background:#fff;outline:none}
+  .inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,107,79,.14)}
+  .sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px;box-shadow:0 2px 10px rgba(60,45,20,.04)}
+  .sec-head{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+  .sec-head .inp{font-weight:700;font-size:17px}
+  .item-row{display:grid;grid-template-columns:1fr 92px 34px;gap:8px;margin-bottom:8px;align-items:start}
+  .item-row .i-name{grid-column:1;font-weight:600}
+  .item-row .i-desc{grid-column:1 / span 2}
+  .item-row .i-price{grid-column:2;grid-row:1;text-align:right}
+  .item-row .del{grid-column:3;grid-row:1;border:none;background:transparent;color:#c2a58a;font-size:20px;line-height:1;cursor:pointer;padding:8px 0}
+  .item-row .del:hover{color:var(--danger)}
+  .item-row .i-desc{font-size:14px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:12px;padding:13px 18px;font-weight:700;cursor:pointer;transition:transform .05s ease,background .15s}
+  .btn:active{transform:scale(.98)}
+  .btn.primary{width:100%;background:var(--accent);color:#fff;font-size:17px;padding:16px;box-shadow:0 6px 18px rgba(47,107,79,.25)}
+  .btn.primary:hover{background:var(--accent-dark)}
+  .btn.ghost{background:#fff;border:1px dashed #c9bca6;color:#5c4f3e;width:100%;margin-bottom:18px}
+  .btn.small{padding:8px 12px;font-size:13px;background:#eef4ef;color:var(--accent-dark)}
+  .btn.small.red{background:#f9ece8;color:var(--danger)}
+  .add-item{background:none;border:none;color:var(--accent);font-weight:600;font-size:14px;cursor:pointer;padding:6px 0}
+  .hint{font-size:13px;color:var(--muted);text-align:center;margin:14px 0 0}
+  .err{background:#fbeae6;color:#8d2f20;border:1px solid #ecc7be;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+  .toprow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+  .linkbtn{background:none;border:none;color:var(--accent-dark);text-decoration:underline;cursor:pointer;font-size:14px;padding:4px}
+
+  /* ---------- MENIU (vizualizare) ---------- */
+  .menu-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,'Times New Roman',serif}
+  .mhead{text-align:center;padding:36px 20px 22px;background:var(--accent);color:#f6f1e6}
+  .mhead small{display:block;letter-spacing:.25em;text-transform:uppercase;font:11px/1.4 Arial,sans-serif;opacity:.8;margin-bottom:10px}
+  .mhead h1{margin:0 0 6px;font-size:34px;font-weight:normal;letter-spacing:.02em}
+  .mhead p{margin:0;font-style:italic;opacity:.9}
+  .mnav{position:sticky;top:0;z-index:5;display:flex;gap:8px;overflow-x:auto;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
+  .mnav a{flex:0 0 auto;text-decoration:none;color:var(--ink);border:1px solid #d8cdb9;border-radius:999px;padding:7px 16px;font:13px/1 Arial,sans-serif;background:#fff;cursor:pointer}
+  .mnav a:active{background:var(--accent);color:#fff}
+  .mmain{max-width:620px;margin:0 auto;padding:8px 16px 120px}
+  .mmain section{padding:22px 0 6px}
+  .mmain h2{font-size:13px;letter-spacing:.2em;text-transform:uppercase;font-family:Arial,sans-serif;color:var(--accent);border-bottom:1px solid var(--line);padding-bottom:8px;margin:0 0 10px;font-weight:bold}
+  .item{display:flex;gap:14px;padding:11px 0;border-bottom:1px dashed #eadfce}
+  .item:last-child{border-bottom:none}
+  .item .txt{flex:1}
+  .item .iname{font-weight:bold;font-size:17px}
+  .item .idesc{margin:2px 0 0;color:var(--muted);font-size:14px;font-style:italic}
+  .item .iprice{white-space:nowrap;font-weight:bold;font-size:17px}
+  .mfoot{text-align:center;padding:18px 16px 96px;color:var(--muted);font-size:12px;font-family:Arial,sans-serif}
+  .mfoot a{color:var(--muted)}
+  .cta{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:12px 16px;background:linear-gradient(to top,var(--bg) 70%,transparent)}
+  .cta a{display:block;text-align:center;background:var(--accent);color:#fff;text-decoration:none;font:bold 15px/1 Arial,sans-serif;padding:16px;border-radius:14px;box-shadow:0 6px 18px rgba(47,107,79,.25)}
+  .fab{position:fixed;right:16px;bottom:78px;z-index:7;width:52px;height:52px;border-radius:50%;border:none;background:#fff;color:var(--accent);font-size:22px;box-shadow:0 4px 14px rgba(40,30,10,.2);cursor:pointer}
+  .cta.plain .fab{bottom:16px}
+
+  /* ---------- MODAL QR ---------- */
+  .modal{position:fixed;inset:0;z-index:50;background:rgba(30,22,12,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+  .modal-card{background:#fff;border-radius:18px;padding:20px;max-width:360px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3);max-height:92vh;overflow:auto}
+  .modal-card h3{margin:0 0 4px;font:600 20px/1.3 system-ui,Arial,sans-serif}
+  .modal-card p{margin:0 0 14px;color:var(--muted);font-size:13px}
+  #qrbox{display:flex;justify-content:center;padding:10px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:12px}
+  #qrbox canvas,#qrbox img{max-width:100%;height:auto}
+  .modal-actions{display:flex;flex-direction:column;gap:8px}
+  .modal-actions .btn{width:100%}
+  .warn{font-size:12px;color:#8a5a14;background:#fdf3e1;border-radius:8px;padding:8px;margin-bottom:10px}
+
+  @media print{
+    .mnav,.cta,.fab,.mfoot{display:none !important}
+    body{background:#fff}
+    .mhead{background:#fff;color:#000;border-bottom:2px solid #000}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+(function(){
+  "use strict";
+  var app = document.getElementById('app');
+  var draft = null;
+
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function $(s, el){ return (el||document).querySelector(s); }
+  function $$(s, el){ return Array.prototype.slice.call((el||document).querySelectorAll(s)); }
+
+  /* ---------- codare link ---------- */
+  function enc(obj){
+    var s = JSON.stringify(obj);
+    if (window.LZString) return 'l.' + LZString.compressToEncodedURIComponent(s);
+    return 'b.' + encodeURIComponent(btoa(unescape(encodeURIComponent(s))));
+  }
+  function dec(str){
+    try {
+      if (str.indexOf('l.') === 0 && window.LZString) return JSON.parse(LZString.decompressFromEncodedURIComponent(str.slice(2)));
+      if (str.indexOf('b.') === 0) return JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(str.slice(2))))));
+    } catch(e){}
+    return null;
+  }
+  function dataFromHash(){
+    var h = location.hash || '';
+    if (h.indexOf('#d=') !== 0) return null;
+    return dec(h.slice(3));
+  }
+  function buildLink(obj){ return location.origin + location.pathname + '#d=' + enc(obj); }
+
+  /* ---------- exemplu ---------- */
+  function example(){
+    return { n:'Casa Verde', st:'Bucătărie de sezon', p:'0700 000 000', sec:[
+      {t:'Aperitive', i:[
+        ['Bruschete cu roșii și busuioc','Pâine prăjită, roșii coapte, usturoi, ulei de măsline','24 lei'],
+        ['Hummus cu lipie caldă','Năut, tahini, lămâie, ardei dulce','22 lei'],
+        ['Platou de brânzeturi românești','Brânză de burduf, telemea, cașcaval, miere, nuci','38 lei']
+      ]},
+      {t:'Feluri principale', i:[
+        ['Ciorbă de burtă','Cu smântână, ardei iute și oțet','26 lei'],
+        ['Paste carbonara','Guanciale, pecorino, ou, piper negru','36 lei'],
+        ['Piept de pui la grătar','Cu cartofi copți și salată de varză','42 lei'],
+        ['Burger de vită','Chiflă brioche, cheddar, ceapă caramelizată, cartofi prăjiți','45 lei']
+      ]},
+      {t:'Deserturi', i:[
+        ['Papanași','Cu brânză de vaci, smântână și dulceață de afine','24 lei'],
+        ['Tiramisu','Rețetă clasică, mascarpone și cafea','22 lei']
+      ]},
+      {t:'Băuturi', i:[
+        ['Limonadă cu mentă','','16 lei'],
+        ['Cafea de specialitate','','12 lei'],
+        ['Apă plată / minerală 0,5 l','','8 lei']
+      ]}
+    ]};
+  }
+
+  /* =====================================================
+     EDITOR
+  ===================================================== */
+  function renderEditor(d, msg){
+    draft = d || { n:'', st:'', p:'', sec:[ { t:'', i:[ ['','',''] ] } ] };
+    document.title = 'Meniu QR gratuit — creează meniul localului tău';
+    document.body.className = '';
+
+    var secsHtml = draft.sec.map(function(s, si){
+      var rows = s.i.map(function(it, ii){
+        return ''
+          + '<div class="item-row" data-si="'+si+'" data-ii="'+ii+'">'
+          +   '<input class="inp i-name" placeholder="Nume produs" value="'+esc(it[0])+'">'
+          +   '<input class="inp i-price" placeholder="Preț" value="'+esc(it[2])+'">'
+          +   '<button class="del" data-act="del-item" title="Șterge produsul" aria-label="Șterge produsul">×</button>'
+          +   '<input class="inp i-desc" placeholder="Descriere scurtă (opțional)" value="'+esc(it[1])+'">'
+          + '</div>';
+      }).join('');
+      return ''
+        + '<div class="sec" data-si="'+si+'">'
+        +   '<div class="sec-head">'
+        +     '<input class="inp sec-title" placeholder="Nume secțiune (ex. Feluri principale)" value="'+esc(s.t)+'">'
+        +   '</div>'
+        +   rows
+        +   '<button class="add-item" data-act="add-item">+ Adaugă produs</button>'
+        +   '<div style="margin-top:10px"><button class="btn small red" data-act="del-sec">Șterge secțiunea</button></div>'
+        + '</div>';
+    }).join('');
+
+    app.innerHTML = ''
+      + '<div class="editor">'
+      +   '<header class="ehead">'
+      +     '<div class="brand">Meniu<span>QR</span></div>'
+      +     '<p>Îți faci meniul în 2 minute. Primești un link pentru telefon și un cod QR pentru mese. Gratuit, fără cont.</p>'
+      +   '</header>'
+      +   '<main class="emain">'
+      +     (msg ? '<div class="err">'+esc(msg)+'</div>' : '')
+      +     '<div class="toprow"><span style="font-size:13px;color:#7a6a55">Completează câmpurile de mai jos</span><button class="linkbtn" id="load-example">Încarcă un exemplu</button></div>'
+      +     '<div class="field"><label for="f-name">Numele localului *</label><input id="f-name" class="inp" placeholder="ex. Casa Verde" value="'+esc(draft.n)+'"></div>'
+      +     '<div class="field"><label for="f-sub">Subtitlu (opțional)</label><input id="f-sub" class="inp" placeholder="ex. Bucătărie de sezon" value="'+esc(draft.st)+'"></div>'
+      +     '<div class="field"><label for="f-phone">Telefon pentru rezervări (opțional)</label><input id="f-phone" class="inp" placeholder="ex. 0722 123 456" value="'+esc(draft.p)+'"></div>'
+      +     '<div id="secs">'+secsHtml+'</div>'
+      +     '<button class="btn ghost" id="add-sec">+ Adaugă secțiune</button>'
+      +     '<button class="btn primary" id="gen">Generează meniul + codul QR</button>'
+      +     '<p class="hint">Meniul se salvează direct în link — nu ai nevoie de cont. Păstrează linkul ca să îl poți edita sau retrimite.</p>'
+      +   '</main>'
+      + '</div>';
+
+    $('#load-example').addEventListener('click', function(){ renderEditor(example()); });
+    $('#add-sec').addEventListener('click', function(){
+      var d = readEditor();
+      d.sec.push({ t:'', i:[ ['','',''] ] });
+      renderEditor(d);
+    });
+    app.addEventListener('click', onEditorClick);
+    $('#gen').addEventListener('click', generate);
+  }
+
+  function onEditorClick(e){
+    var t = e.target;
+    if (t && t.getAttribute && t.getAttribute('data-act')) {
+      var act = t.getAttribute('data-act');
+      var sec = t.closest('.sec');
+      var si = sec ? Number(sec.getAttribute('data-si')) : -1;
+      var d = readEditor();
+      if (act === 'add-item' && si >= 0) { d.sec[si].i.push(['','','']); renderEditor(d); }
+      else if (act === 'del-sec' && si >= 0) { d.sec.splice(si, 1); if (!d.sec.length) d.sec.push({t:'', i:[['','','']]}); renderEditor(d); }
+      else if (act === 'del-item') { var row = t.closest('.item-row'); var ii = Number(row.getAttribute('data-ii')); d.sec[si].i.splice(ii, 1); if (!d.sec[si].i.length) d.sec[si].i.push(['','','']); renderEditor(d); }
+    }
+  }
+
+  function readEditor(){
+    var secs = $$('.sec', app).map(function(sec){
+      return {
+        t: $('.sec-title', sec).value.trim(),
+        i: $$('.item-row', sec).map(function(r){
+          return [ $('.i-name', r).value.trim(), $('.i-desc', r).value.trim(), $('.i-price', r).value.trim() ];
+        }).filter(function(a){ return a[0] || a[2]; })
+      };
+    }).filter(function(s){ return s.t || s.i.length; });
+    return { n: $('#f-name') ? $('#f-name').value.trim() : '', st: $('#f-sub') ? $('#f-sub').value.trim() : '', p: $('#f-phone') ? $('#f-phone').value.trim() : '', sec: secs };
+  }
+
+  /* =====================================================
+     GENERARE + MENIU
+  ===================================================== */
+  function generate(){
+    var d = readEditor();
+    // curățăm câmpurile goale
+    d.sec = d.sec.map(function(s){
+      return { t: s.t || 'Meniu', i: s.i.filter(function(a){ return a[0] || a[2]; }) };
+    }).filter(function(s){ return s.i.length; });
+    if (!d.n) { renderEditor(d, 'Scrie numele localului.'); return; }
+    if (!d.sec.length) { renderEditor(d, 'Adaugă cel puțin un produs cu nume și preț.'); return; }
+    var link = buildLink(d);
+    if (link.length > 2000) {
+      renderEditor(d, 'Meniul e prea mare pentru un link. Scurtează descrierile sau împarte meniul în două.');
+      return;
+    }
+    location.hash = '#d=' + enc(d);
+    renderMenu(d);
+    window.scrollTo(0,0);
+  }
+
+  function renderMenu(d){
+    document.title = d.n + ' — Meniu';
+    document.body.className = 'menu-body';
+
+    var nav = d.sec.map(function(s, i){ return '<a href="#s'+i+'">'+esc(s.t)+'</a>'; }).join('');
+    var secs = d.sec.map(function(s, i){
+      var items = s.i.map(function(it){
+        return ''
+          + '<div class="item">'
+          +   '<div class="txt">'
+          +     '<div class="iname">'+esc(it[0])+'</div>'
+          +     (it[1] ? '<p class="idesc">'+esc(it[1])+'</p>' : '')
+          +   '</div>'
+          +   (it[2] ? '<div class="iprice">'+esc(it[2])+'</div>' : '')
+          + '</div>';
+      }).join('');
+      return '<section id="s'+i+'"><h2>'+esc(s.t)+'</h2>'+items+'</section>';
+    }).join('');
+
+    var phoneClean = (d.p || '').replace(/[^0-9+]/g, '');
+    app.innerHTML = ''
+      + '<div class="menu-wrap">'
+      +   '<header class="mhead">'
+      +     '<small>Meniu digital</small>'
+      +     '<h1>'+esc(d.n)+'</h1>'
+      +     (d.st ? '<p>'+esc(d.st)+'</p>' : '')
+      +   '</header>'
+      +   '<nav class="mnav">'+nav+'</nav>'
+      +   '<main class="mmain">'+secs+'</main>'
+      +   '<footer class="mfoot">Creat gratuit cu <b>MeniuQR</b> · <a href="#" id="edit-link">Editează meniul</a></footer>'
+      +   '<button class="fab" id="open-qr" title="Cod QR" aria-label="Arată codul QR">▦</button>'
+      +   (phoneClean ? '<div class="cta"><a href="tel:'+esc(phoneClean)+'">Rezervă o masă: '+esc(d.p)+'</a></div>' : '<div class="cta plain"></div>')
+      + '</div>';
+
+    // scroll lin pentru ancore fără a strica hash-ul meniului
+    $$('.mnav a', app).forEach(function(a){
+      a.addEventListener('click', function(ev){
+        ev.preventDefault();
+        var target = document.getElementById(a.getAttribute('href').slice(1));
+        if (target) target.scrollIntoView({behavior:'smooth', block:'start'});
+      });
+    });
+    $('#edit-link').addEventListener('click', function(ev){
+      ev.preventDefault();
+      history.replaceState(null, '', location.pathname);
+      renderEditor(decFromLink(d));
+    });
+    $('#open-qr').addEventListener('click', showQR);
+  }
+
+  function decFromLink(d){ return JSON.parse(JSON.stringify(d)); }
+
+  function showQR(){
+    var url = location.href;
+    var mod = document.createElement('div');
+    mod.className = 'modal';
+    mod.id = 'qrModal';
+    mod.innerHTML = ''
+      + '<div class="modal-card">'
+      +   '<h3>Codul QR al meniului</h3>'
+      +   '<p>Tipărește-l pe mese sau pe vitrină. Clientul scanează și vede meniul.</p>'
+      +   (url.length > 1100 ? '<div class="warn">Linkul e lung (meniu mare), așa că QR-ul e dens. Pentru cel mai bun scan, tipărește-l la cel puțin 5 cm.</div>' : '')
+      +   '<div id="qrbox"></div>'
+      +   '<div class="modal-actions">'
+      +     '<button class="btn small" id="dl-qr">Descarcă QR (PNG)</button>'
+      +     '<button class="btn small" id="copy-link">Copiază linkul meniului</button>'
+      +     '<button class="btn small red" id="close-qr">Închide</button>'
+      +   '</div>'
+      + '</div>';
+    document.body.appendChild(mod);
+    var box = mod.querySelector('#qrbox');
+    if (window.QRCode) {
+      new QRCode(box, { text:url, width:512, height:512, colorDark:'#2a2118', colorLight:'#ffffff', correctLevel: QRCode.CorrectLevel.M });
+    } else {
+      box.innerHTML = '<div style="padding:30px;color:#b2402f">Codul QR nu s-a încărcat (lipsește internetul). Linkul meniului e în bara de sus — îl poți copia.</div>';
+    }
+    mod.querySelector('#close-qr').addEventListener('click', function(){ mod.remove(); });
+    mod.addEventListener('click', function(ev){ if (ev.target === mod) mod.remove(); });
+    mod.querySelector('#copy-link').addEventListener('click', function(){
+      copyText(url);
+      this.textContent = 'Link copiat!';
+    });
+    mod.querySelector('#dl-qr').addEventListener('click', function(){
+      var c = box.querySelector('canvas');
+      if (!c) { this.textContent = 'Nu am ce descărca'; return; }
+      var a = document.createElement('a');
+      a.download = 'cod-qr-meniu.png';
+      a.href = c.toDataURL('image/png');
+      a.click();
+    });
+  }
+
+  function copyText(t){
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).catch(function(){}); return; }
+    var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch(e){}
+    ta.remove();
+  }
+
+  /* =====================================================
+     RUTARE
+  ===================================================== */
+  function route(){
+    var d = dataFromHash();
+    if (d && d.n && d.sec) { renderMenu(d); }
+    else { renderEditor(null); }
+  }
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script>
+</body>
+</html>
